@@ -39,6 +39,7 @@ def main():
         T_ee_tip = calibrate_tip_transform(robot, detector, SABER_COLOR, OFFSETS)
         print("T_ee_tip =")
         print(np.round(T_ee_tip, 4))
+        q_home = np.asarray(robot.joint_values, dtype=float)
 
         input("Press Enter, then sweep the plane for 3 seconds...")
         points = record_tip_points(detector, SWEEP_COLOR, duration=3.0)
@@ -61,6 +62,9 @@ def main():
 
         input("Hold saber still in front of the robot, then press Enter...")
         parry(robot, detector, T_ee_tip, SWEEP_COLOR, allow_real=ALLOW_REAL)
+
+        input("Press Enter to return to the start pose...")
+        robot.set_joint_targets(q_home, speed=0.2, wait=True)
 
         input("Press Enter for the flourish...")
         flourish(robot, T_ee_tip, allow_real=ALLOW_REAL)
