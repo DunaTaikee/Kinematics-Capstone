@@ -15,8 +15,8 @@ from milestone3.parry import parry
 from milestone3.flourish import flourish
 
 
-SABER_COLOR = "red"
-SWEEP_COLOR = "green"
+SABER_COLOR = "green"
+SWEEP_COLOR = "red"
 LINE_DIRECTION = (0, 1, 0)
 ALLOW_REAL = True
 STAB_TARGET = None
