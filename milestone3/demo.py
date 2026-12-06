@@ -12,6 +12,7 @@ from milestone2.plane import fit_plane, record_tip_points
 from milestone3.section_10_1 import run_linear, run_slerp
 from milestone3.stab import stab
 from milestone3.parry import parry
+from milestone3.flourish import flourish
 
 
 SABER_COLOR = "red"
@@ -58,8 +59,11 @@ def main():
         input("Press Enter for the stab...")
         stab(robot, T_ee_tip, target=STAB_TARGET, allow_real=ALLOW_REAL)
 
-        input("TA: hold your saber still in front of the robot, then press Enter...")
+        input("Hold saber still in front of the robot, then press Enter...")
         parry(robot, detector, T_ee_tip, SWEEP_COLOR, allow_real=ALLOW_REAL)
+
+        input("Press Enter for the flourish...")
+        flourish(robot, T_ee_tip, allow_real=ALLOW_REAL)
 
         input("Press Enter to finish...")
 
