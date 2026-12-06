@@ -17,7 +17,7 @@ from milestone3.flourish import flourish
 
 SABER_COLOR = "green"
 SWEEP_COLOR = "red"
-LINE_DIRECTION = (0, 1, 0)
+LINE_DIRECTION = (0, -1, 0)
 ALLOW_REAL = True
 STAB_TARGET = None
 
@@ -49,7 +49,10 @@ def main():
         detector.draw_plane(np.append(n, -d), center=center)
 
         print("\nMoving the tip onto the plane")
-        move_tip_to(robot, T_ee_tip, center, limits)
+        u = np.asarray(LINE_DIRECTION, dtype=float)
+        u = u - (u @ n) * n
+        u = u / np.linalg.norm(u)
+        move_tip_to(robot, T_ee_tip, center - 0.16 * u, limits)
 
         input("Press Enter to draw the line...")
         run_linear(robot, T_ee_tip, n, d, direction=LINE_DIRECTION, allow_real=ALLOW_REAL)
