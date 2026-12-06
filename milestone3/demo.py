@@ -10,12 +10,15 @@ from milestone2.demo_ik_poses import move_to_pose
 from milestone2.tip_transform import calibrate_tip_transform
 from milestone2.plane import fit_plane, record_tip_points
 from milestone3.section_10_1 import run_linear, run_slerp
+from milestone3.stab import stab
+from milestone3.parry import parry
 
 
 SABER_COLOR = "red"
 SWEEP_COLOR = "green"
 LINE_DIRECTION = (0, 1, 0)
 ALLOW_REAL = True
+STAB_TARGET = None
 
 
 def move_tip_to(robot, T_ee_tip, point, limits):
@@ -51,6 +54,12 @@ def main():
 
         input("Press Enter for the slerp arc...")
         run_slerp(robot, T_ee_tip, n, d, allow_real=ALLOW_REAL)
+
+        input("Press Enter for the stab...")
+        stab(robot, T_ee_tip, target=STAB_TARGET, allow_real=ALLOW_REAL)
+
+        input("TA: hold your saber still in front of the robot, then press Enter...")
+        parry(robot, detector, T_ee_tip, SWEEP_COLOR, allow_real=ALLOW_REAL)
 
         input("Press Enter to finish...")
 
