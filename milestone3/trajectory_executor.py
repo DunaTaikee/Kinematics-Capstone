@@ -169,6 +169,7 @@ def execute_trajectory(robot, times, tip_poses, T_ee_tip,
 
     dt = np.min(np.diff(times))
 
+    robot.servo_joints(joint_trajectory[0], velocities=np.zeros(7))
     start_time = time.perf_counter()
     last_send = None
 
@@ -176,7 +177,6 @@ def execute_trajectory(robot, times, tip_poses, T_ee_tip,
 
         for i, q in enumerate(joint_trajectory):
 
-            # Follow the scheduled trajectory time
             deadline = start_time + times[i]
 
             if is_sim and last_send is not None:
@@ -189,7 +189,6 @@ def execute_trajectory(robot, times, tip_poses, T_ee_tip,
 
             elapsed = time.perf_counter() - start_time
 
-            # Keep the timing check for real hardware
             if not is_sim and elapsed - times[i] > 0.25:
                 raise RuntimeError(
                     "Trajectory execution fell behind"
