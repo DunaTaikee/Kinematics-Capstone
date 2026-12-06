@@ -314,14 +314,9 @@ def run_slerp(robot, T_ee_tip, n, d,
         @ T_ee_tip
     )
 
-    times, poses, angles, velocities = plan_slerp(
-        T_start,
-        n,
-        d,
-        azimuth_change,
-        polar_change,
-        duration,
-        rate,
+    times, poses, angles, velocities = plan_reachable_slerp(
+        robot, T_ee_tip, T_start, n, d,
+        azimuth_change, polar_change, duration, rate,
     )
 
     print("\n10.1.2 - SLERP motion")
