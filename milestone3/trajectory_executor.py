@@ -179,26 +179,9 @@ def execute_trajectory(robot, times, tip_poses, T_ee_tip,
             # Follow the scheduled trajectory time
             deadline = start_time + times[i]
 
-            if last_send is not None:
-
-                if is_sim:
-                    # Allow simulation to run slower if necessary
-                    interval = times[i] - times[i - 1]
-
-                    deadline = max(
-                        deadline,
-                        last_send + interval
-                    )
-
-                else:
-                    # Preserve command spacing on real hardware
-                    interval = times[i] - times[i - 1]
-
-                    deadline = max(
-                        deadline,
-                        last_send + interval
-                    )
-
+            if is_sim and last_send is not None:
+                interval = times[i] - times[i - 1]
+                deadline = max(deadline, last_send + interval)
             remaining = deadline - time.perf_counter()
 
             if remaining > 0:
