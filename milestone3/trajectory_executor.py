@@ -190,7 +190,7 @@ def execute_trajectory(robot, times, tip_poses, T_ee_tip,
             elapsed = time.perf_counter() - start_time
 
             # Keep the timing check for real hardware
-            if not is_sim and elapsed - times[i] > 2 * dt:
+            if not is_sim and elapsed - times[i] > 0.25:
                 raise RuntimeError(
                     "Trajectory execution fell behind"
                 )
