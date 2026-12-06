@@ -12,7 +12,7 @@ from milestone2.tip_transform import calibrate_tip_transform, ee_target_for_blad
 
 
 SABER_COLOR = "green"
-LIFT_M = 0.15
+LIFT_M = 0.05
 HOLD_POSITION = np.array([0.45, 0.0, 0.35])
 OFFSETS = [
     np.zeros(7),
