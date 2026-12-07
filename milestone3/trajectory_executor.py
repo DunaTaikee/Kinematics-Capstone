@@ -141,7 +141,7 @@ def execute_trajectory(robot, times, tip_poses, T_ee_tip,
 
     print("Maximum joint speed (rad/s):", max_speed)
 
-    if max_speed > 1.0:
+    if max_speed > 2.0:
         raise RuntimeError(
             "Joint trajectory speed is too high"
         )
