@@ -70,7 +70,7 @@ def main():
         robot.set_joint_targets(q_home, speed=0.2, wait=True)
 
         input("Press Enter for the flourish...")
-        flourish(robot, T_ee_tip, allow_real=ALLOW_REAL)
+        flourish(robot, T_ee_tip, duration=30.0, allow_real=ALLOW_REAL)
 
         input("Press Enter to finish...")
 

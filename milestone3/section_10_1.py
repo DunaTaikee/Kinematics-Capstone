@@ -290,17 +290,27 @@ def plan_reachable_slerp(robot, T_ee_tip, T_start, n, d,
                          duration=6.0, rate=100):
     q_now = np.asarray(robot.joint_values, dtype=float)
     limits = robot.robot.position_limit + np.array([0.1, -0.1])
+    tip_to_ee = np.linalg.inv(T_ee_tip)
+    best = None
     for az_sign in (1, -1):
         for po_sign in (1, -1):
             try:
                 plan = plan_slerp(T_start, n, d, az_sign * azimuth_change,
                                   po_sign * polar_change, duration, rate)
                 solve_trajectory(plan[1], T_ee_tip, q_now, limits)
-                print(f"Using azimuth {az_sign * azimuth_change:+d}, polar {po_sign * polar_change:+d}")
-                return plan
             except (RuntimeError, ValueError):
                 continue
-    raise RuntimeError("No reachable slerp arc from this pose")
+            lowest = min(
+                min(T[2, 3], T[2, 3] - 0.255 * T[2, 2], (T @ tip_to_ee)[2, 3])
+                for T in plan[1]
+            )
+            if best is None or lowest > best[0]:
+                best = (lowest, plan, az_sign, po_sign)
+    if best is None:
+        raise RuntimeError("No reachable slerp arc from this pose")
+    print(f"Using azimuth {best[2] * azimuth_change:+d}, polar {best[3] * polar_change:+d}, "
+          f"lowest point {best[0]:.3f} m")
+    return best[1]
 
 def run_slerp(robot, T_ee_tip, n, d,
               azimuth_change=60,
