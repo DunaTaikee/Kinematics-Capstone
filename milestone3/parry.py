@@ -127,7 +127,6 @@ import numpy as np
 
 from milestone1.kinematics import forward_kinematics
 from milestone2.inverse_kinematics import inverse_kinematics
-from milestone2.demo_ik_poses import move_to_pose
 from milestone2.tip_transform import rotation_between, skew
 from milestone3.trajectory import linear_trajectory, trapezoidal_profile
 from milestone3.slerp_trajectory import matrix_to_quaternion, quaternion_to_matrix, quaternion_slerp
@@ -140,10 +139,10 @@ CONTACT_FROM_TIP = 0.08
 CONTACT_FRACTION = 0.4
 STANDOFF = 0.06
 PRESS = 0.002
-MAX_MOVE = 0.01
+MAX_MOVE = 0.025
 
 
-def measure_saber(detector, color, duration=1.0, rate=30, max_spread=0.25):
+def measure_saber(detector, color, duration=1.0, rate=30, max_spread=0.025):
     samples = []
     t_end = time.time() + duration
     while time.time() < t_end:
@@ -220,17 +219,31 @@ def surface_gap(T_tip, ends):
     return np.linalg.norm(off - (off @ u) * u) - 2.0 * BLADE_RADIUS
 
 
+def turn_in_place(robot, T_ee_tip, R_tip_goal, turn_speed=0.5, allow_real=False):
+    T_ee_now = forward_kinematics(robot.joint_values)
+    R_ee_goal = R_tip_goal @ T_ee_tip[:3, :3].T
+    q0 = matrix_to_quaternion(T_ee_now[:3, :3])
+    q1 = matrix_to_quaternion(R_ee_goal)
+    angle = 2.0 * np.arccos(min(1.0, abs(q0 @ q1)))
+    duration = max(2.0, angle / turn_speed)
+    times, s, _ = trapezoidal_profile(duration, 100)
+    poses = []
+    for si in s:
+        T_ee = T_ee_now.copy()
+        T_ee[:3, :3] = quaternion_to_matrix(quaternion_slerp(q0, q1, si))
+        poses.append(T_ee @ T_ee_tip)
+    print(f"Turning the blade {np.degrees(angle):.0f} deg at the wrist in {duration:.1f} s")
+    return execute_trajectory(robot, times, np.array(poses), T_ee_tip, allow_real=allow_real)
+
+
 def straight_move(robot, T_ee_tip, T_goal, speed=0.08, allow_real=False):
+    turn_in_place(robot, T_ee_tip, T_goal[:3, :3], allow_real=allow_real)
     T_now = forward_kinematics(robot.joint_values) @ T_ee_tip
     distance = np.linalg.norm(T_goal[:3, 3] - T_now[:3, 3])
     duration = max(3.0, distance / speed)
-    times, s, _ = trapezoidal_profile(duration, 100)
-    q0 = matrix_to_quaternion(T_now[:3, :3])
-    q1 = matrix_to_quaternion(T_goal[:3, :3])
+    times, positions, _ = linear_trajectory(T_now[:3, 3], T_goal[:3, 3], duration)
     poses = np.repeat(T_now[None], len(times), axis=0)
-    for i, si in enumerate(s):
-        poses[i, :3, :3] = quaternion_to_matrix(quaternion_slerp(q0, q1, si))
-        poses[i, :3, 3] = (1.0 - si) * T_now[:3, 3] + si * T_goal[:3, 3]
+    poses[:, :3, 3] = positions
     print(f"Straight move to the ready pose: {distance:.3f} m in {duration:.1f} s")
     return execute_trajectory(robot, times, poses, T_ee_tip, allow_real=allow_real)
 
