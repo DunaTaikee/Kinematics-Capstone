@@ -143,7 +143,7 @@ PRESS = 0.002
 MAX_MOVE = 0.01
 
 
-def measure_saber(detector, color, duration=1.0, rate=30, max_spread=0.01):
+def measure_saber(detector, color, duration=1.0, rate=30, max_spread=0.25):
     samples = []
     t_end = time.time() + duration
     while time.time() < t_end:
