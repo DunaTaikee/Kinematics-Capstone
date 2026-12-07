@@ -11,7 +11,7 @@ from milestone2.demo_hold import grasp, LIFT_M, OFFSETS
 from milestone2.tip_transform import calibrate_tip_transform, skew
 from milestone3.trajectory import trapezoidal_profile
 from milestone3.slerp_trajectory import matrix_to_quaternion, quaternion_to_matrix, quaternion_slerp
-from milestone3.trajectory_executor import execute_trajectory
+from milestone3.trajectory_executor import execute_trajectory, solve_trajectory
 
 
 SABER_COLOR = "green"
@@ -96,10 +96,35 @@ def plan_flourish(T_start, circle_duration, rise_duration, rate=100):
     return times, poses
 
 
+def check_speeds(robot, T_ee_tip, times, poses, circle_duration):
+    q_now = np.asarray(robot.joint_values, dtype=float)
+    limits = robot.robot.position_limit + np.array([0.1, -0.1])
+    joints = solve_trajectory(poses, T_ee_tip, q_now, limits)
+    steps = np.abs(np.diff(joints, axis=0))
+    speeds = steps / np.diff(times)[:, None]
+    i, j = np.unravel_index(np.argmax(speeds), speeds.shape)
+    part = "circle" if times[i] < circle_duration else "rise-and-turn"
+    print(f"[flourish check] peak joint speed {speeds[i, j]:.2f} rad/s on joint {j + 1} "
+          f"at t = {times[i]:.2f} s (during the {part}); biggest single step {steps[i, j]:.3f} rad")
+    return speeds[i, j], steps[i, j], j + 1, part
+
+
 def circle_flourish(robot, T_ee_tip, rise_duration=RISE_DURATION, circle_duration=CIRCLE_DURATION,
                     allow_real=False):
     T_start = forward_kinematics(robot.joint_values) @ T_ee_tip
-    times, poses = plan_flourish(T_start, circle_duration, rise_duration)
+    for _ in range(3):
+        times, poses = plan_flourish(T_start, circle_duration, rise_duration)
+        peak, step, joint, part = check_speeds(robot, T_ee_tip, times, poses, circle_duration)
+        if peak <= 0.8:
+            break
+        if step > 0.15:
+            raise RuntimeError(
+                f"joint {joint} jumps {step:.2f} rad in one step during the {part}: the arm flips posture there, "
+                f"so slowing down won't help. Try TILT_DEGREES = 0, a smaller RADIUS, or a different start pose")
+        scale = peak / 0.8
+        circle_duration *= scale
+        rise_duration *= scale
+        print(f"[flourish check] too fast; slowing down to circle {circle_duration:.1f} s, rise {rise_duration:.1f} s")
     print(f"\n10.4 - Flourish: circle (radius {RADIUS * 100:.0f} cm, gentle {TILT_DEGREES:.0f} deg tilt), "
           f"then rise 8 cm while turning 30 deg ({times[-1]:.0f} s total)")
     return execute_trajectory(robot, times, poses, T_ee_tip, allow_real=allow_real)
