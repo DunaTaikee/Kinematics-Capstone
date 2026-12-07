@@ -7,7 +7,7 @@ from milestone3.slerp_trajectory import matrix_to_quaternion, quaternion_to_matr
 from milestone3.trajectory_executor import execute_trajectory
 
 
-RADIUS = 0.06
+RADIUS = 0.04
 CIRCLE_AXES = ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0])
 TILT_AXIS = [1.0, 0.0, 0.0]
 TILT_DEGREES = 20.0
