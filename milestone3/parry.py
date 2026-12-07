@@ -140,17 +140,33 @@ MAX_MOVE = 0.025
 MAX_TURN = np.radians(10.0)
 NUDGE = 0.005
 MAX_NUDGES = 6
+DEBUG = True
+
+
+def debug(message):
+    if DEBUG:
+        print(f"[parry debug] {message}")
+
+
+def fmt(v):
+    return np.round(np.asarray(v, dtype=float), 3).tolist()
 
 
 def measure_saber(detector, color, duration=1.0, rate=30, max_spread=0.025):
     samples = []
+    tries = 0
     t_end = time.time() + duration
     while time.time() < t_end:
+        tries += 1
         ends = detector.query(color)
         if ends is not None:
             samples.append(np.asarray(ends, dtype=float))
         time.sleep(1.0 / rate)
+    debug(f"measure {color}: saw it in {len(samples)} of {tries} tries")
     if len(samples) < 5:
+        detection = detector.detection(color) if hasattr(detector, "detection") else None
+        if detection is not None:
+            debug(f"camera's last answer for {color}: ok={detection.ok}, reason={detection.reason!r}")
         raise RuntimeError(f"Saw the {color} saber in only {len(samples)} frames")
     ref = samples[0]
     aligned = np.array([
@@ -159,6 +175,7 @@ def measure_saber(detector, color, duration=1.0, rate=30, max_spread=0.025):
     ])
     ends = np.median(aligned, axis=0)
     spread = np.percentile(np.linalg.norm(aligned - ends, axis=2), 90)
+    debug(f"measure {color}: ends {fmt(ends)}, length {np.linalg.norm(ends[1] - ends[0]):.3f} m, wobble {spread * 1000:.1f} mm")
     if spread > max_spread:
         raise RuntimeError(f"The {color} saber moved {spread * 1000:.0f} mm while measuring; hold it still")
     return ends
@@ -172,6 +189,7 @@ def plan_parry(T_tip_now, ends):
     c_now = T_tip_now[:3, 3] - CONTACT_FROM_TIP * v
     w = np.cross(u, v)
     if np.linalg.norm(w) < 0.2:
+        debug("blades nearly parallel; approaching straight across instead of along the cross product")
         w = (c_now - m) - ((c_now - m) @ u) * u
     w = w / np.linalg.norm(w)
     if (c_now - m) @ w < 0:
@@ -181,6 +199,10 @@ def plan_parry(T_tip_now, ends):
     T_contact[:3, 3] = m + gap * w + CONTACT_FROM_TIP * v
     T_ready = T_contact.copy()
     T_ready[:3, 3] = T_contact[:3, 3] + STANDOFF * w
+    debug(f"plan: their contact point {fmt(m)}, our blade dir {fmt(v)}, approach dir {fmt(-w)}")
+    debug(f"plan: blades cross at {np.degrees(np.arccos(min(1.0, abs(u @ v)))):.0f} deg, "
+          f"aiming centerlines {gap * 1000:.0f} mm apart (press {PRESS * 1000:.0f} mm)")
+    debug(f"plan: ready tip {fmt(T_ready[:3, 3])}, contact tip {fmt(T_contact[:3, 3])}")
     return T_ready, T_contact, w
 
 
@@ -206,6 +228,8 @@ def surface_gap(T_tip, ends):
 
 def slide_to(robot, T_ee_tip, target, duration, allow_real=False, plot_direction=None):
     T_now = forward_kinematics(robot.joint_values) @ T_ee_tip
+    debug(f"slide: from {fmt(T_now[:3, 3])} to {fmt(target)} "
+          f"({np.linalg.norm(target - T_now[:3, 3]) * 1000:.0f} mm in {duration:.1f} s)")
     times, positions, velocities = linear_trajectory(T_now[:3, 3], target, duration)
     poses = np.repeat(T_now[None], len(times), axis=0)
     poses[:, :3, 3] = positions
@@ -221,6 +245,7 @@ def settle(robot, T_ee_tip, target, timeout=1.5, tolerance=0.002):
     while time.time() < t_end:
         tip = (forward_kinematics(robot.joint_values) @ T_ee_tip)[:3, 3]
         if np.linalg.norm(tip - target) < tolerance:
+            debug(f"settle: arrived within {np.linalg.norm(tip - target) * 1000:.1f} mm of target")
             return
         time.sleep(0.05)
     tip = (forward_kinematics(robot.joint_values) @ T_ee_tip)[:3, 3]
@@ -228,30 +253,46 @@ def settle(robot, T_ee_tip, target, timeout=1.5, tolerance=0.002):
 
 
 def parry(robot, detector, T_ee_tip, ta_color, duration=2.0, speed=0.08, allow_real=False):
+    debug("step 1: measuring the TA saber before moving")
     ends = measure_saber(detector, ta_color)
     T_tip_now = forward_kinematics(robot.joint_values) @ T_ee_tip
+    debug(f"our tip now {fmt(T_tip_now[:3, 3])}, "
+          f"starting gap {surface_gap(T_tip_now, ends) * 1000:.0f} mm")
     T_ready, T_contact, w = plan_parry(T_tip_now, ends)
     print(f"\n10.3 - Parry: TA saber ends {np.round(ends, 3).tolist()}")
     distance = np.linalg.norm(T_ready[:3, 3] - T_tip_now[:3, 3])
     print(f"Sliding straight to the ready point: {distance:.3f} m, no rotation")
+    debug("step 2: sliding to the ready point")
     slide_to(robot, T_ee_tip, T_ready[:3, 3], max(3.0, distance / speed), allow_real=allow_real)
-    ends_again = measure_saber(detector, ta_color)
+    T_tip_ready = forward_kinematics(robot.joint_values) @ T_ee_tip
+    debug(f"at ready point; gap to the first measurement {surface_gap(T_tip_ready, ends) * 1000:.0f} mm "
+          f"(expect about {(STANDOFF - PRESS) * 1000:.0f} mm)")
+    debug("step 3: re-measuring the TA saber")
+    try:
+        ends_again = measure_saber(detector, ta_color)
+    except RuntimeError as error:
+        print(f"Could not re-measure the TA saber ({error}); using the first measurement")
+        ends_again = ends
     shift, turn = line_change(ends, ends_again)
     print(f"Re-measured TA saber: {np.round(ends_again, 3).tolist()} "
           f"(length {np.linalg.norm(ends_again[1] - ends_again[0]):.3f} m, was {np.linalg.norm(ends[1] - ends[0]):.3f} m)")
     print(f"Blade line shifted {shift * 1000:.0f} mm and turned {np.degrees(turn):.1f} deg since planning")
     if shift > MAX_MOVE or turn > MAX_TURN:
         raise RuntimeError("TA saber moved since planning; rerun the parry")
-    T_tip_ready = forward_kinematics(robot.joint_values) @ T_ee_tip
+    debug("step 4: final approach to contact")
     _, T_contact, w = plan_parry(T_tip_ready, ends_again)
     result = slide_to(robot, T_ee_tip, T_contact[:3, 3], duration, allow_real=allow_real, plot_direction=-w)
     gap = surface_gap(forward_kinematics(robot.joint_values) @ T_ee_tip, ends_again)
     print(f"Predicted surface gap: {gap * 1000:.1f} mm (negative means a slight press)")
-    for _ in range(MAX_NUDGES):
+    for k in range(MAX_NUDGES):
         if input("Are the blades touching? [Y/n] ").strip().lower() != "n":
+            debug(f"done after {k} nudge(s)")
             break
         tip = (forward_kinematics(robot.joint_values) @ T_ee_tip)[:3, 3]
         result = slide_to(robot, T_ee_tip, tip - NUDGE * w, 0.5, allow_real=allow_real)
         gap = surface_gap(forward_kinematics(robot.joint_values) @ T_ee_tip, ends_again)
         print(f"Nudged {NUDGE * 1000:.0f} mm closer; predicted surface gap now {gap * 1000:.1f} mm")
+    else:
+        debug(f"used all {MAX_NUDGES} nudges; camera or calibration may be off by more than "
+              f"{(MAX_NUDGES * NUDGE + PRESS) * 1000:.0f} mm")
     return result
