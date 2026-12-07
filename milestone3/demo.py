@@ -11,8 +11,9 @@ from milestone2.tip_transform import calibrate_tip_transform
 from milestone2.plane import fit_plane, record_tip_points
 from milestone3.section_10_1 import run_linear, run_slerp
 from milestone3.stab import stab
-from milestone3.parry import parry
+from milestone3.parry import parry, slide_to
 from milestone3.flourish import flourish
+
 
 
 SABER_COLOR = "green"
@@ -52,7 +53,12 @@ def main():
         u = np.asarray(LINE_DIRECTION, dtype=float)
         u = u - (u @ n) * n
         u = u / np.linalg.norm(u)
-        move_tip_to(robot, T_ee_tip, center - 0.16 * u, limits)
+        tip_now = (forward_kinematics(robot.joint_values) @ T_ee_tip)[:3, 3]
+        nearest = tip_now - (n @ tip_now - d) * n
+        start = nearest - 0.16 * u
+        distance = np.linalg.norm(start - tip_now)
+        print(f"Sliding diagonally to the nearest point on the plane: {distance:.3f} m")
+        slide_to(robot, T_ee_tip, start, max(3.0, distance / 0.08), allow_real=ALLOW_REAL)
 
         input("Press Enter to draw the line...")
         run_linear(robot, T_ee_tip, n, d, direction=LINE_DIRECTION, allow_real=ALLOW_REAL)
