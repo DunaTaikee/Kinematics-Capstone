@@ -22,9 +22,12 @@ def record_tip_points(detector, color, duration=3.0, rate=30):
     points = []
     t_end = time.time() + duration
     while time.time() < t_end:
-        tip = get_tip_point(detector, color)
-        if tip is not None:
-            points.append(tip)
+        ends = detector.query(color)
+        if ends is not None:
+            ends = np.asarray(ends, dtype=float)
+            if points and np.linalg.norm(ends[1] - points[-1]) < np.linalg.norm(ends[0] - points[-1]):
+                ends = ends[::-1]
+            points.append(ends[0])
         time.sleep(1.0 / rate)
     return np.array(points)
 
