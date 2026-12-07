@@ -300,7 +300,8 @@ def plan_reachable_slerp(robot, T_ee_tip, T_start, n, d,
                 return plan
             except (RuntimeError, ValueError):
                 continue
-    raise RuntimeError("No reachable slerp arc from this pose")
+    raise RuntimeError("No " \
+    "nyreachable slerp arc from this pose")
 
 def run_slerp(robot, T_ee_tip, n, d,
               azimuth_change=60,

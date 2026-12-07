@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
+from milestone1.kinematics import forward_kinematics
 from milestone2.inverse_kinematics import inverse_kinematics
 from milestone2.demo_ik_poses import move_to_pose
 from milestone3.trajectory import trapezoidal_profile
@@ -92,8 +93,16 @@ def plot_mobius(poses, step=10):
     return fig
 
 
+def move_to_center(robot, T_ee_tip, limits):
+    T_tip = forward_kinematics(robot.joint_values) @ T_ee_tip
+    T_tip[:3, 3] = CENTER
+    print(f"Moving the saber tip to the center {CENTER.tolist()}")
+    move_to_pose(robot, T_tip @ np.linalg.inv(T_ee_tip), limits, speed=0.3)
+
+
 def flourish(robot, T_ee_tip, duration=20.0, allow_real=False):
     limits = robot.robot.position_limit + np.array([0.1, -0.1])
+    move_to_center(robot, T_ee_tip, limits)
     print("\n10.4 - Flourish: planning the Mobius strip...")
     times, poses, theta, theta_dot, axis = plan_flourish(robot, T_ee_tip, limits, duration)
     print(f"Circle around {CENTER.tolist()}, radius {RADIUS} m, axis {axis}")
