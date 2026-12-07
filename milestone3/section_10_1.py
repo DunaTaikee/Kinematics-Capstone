@@ -287,7 +287,7 @@ def run_linear(robot, T_ee_tip, n, d,
 
 def plan_reachable_slerp(robot, T_ee_tip, T_start, n, d,
                          azimuth_change=60, polar_change=50,
-                         duration=6.0, rate=100):
+                         duration=3.0, rate=100):
     q_now = np.asarray(robot.joint_values, dtype=float)
     limits = robot.robot.position_limit + np.array([0.1, -0.1])
     for az_sign in (1, -1):
@@ -295,7 +295,7 @@ def plan_reachable_slerp(robot, T_ee_tip, T_start, n, d,
             try:
                 plan = plan_slerp(T_start, n, d, az_sign * azimuth_change,
                                   po_sign * polar_change, duration, rate)
-                solve_trajectory(plan[1], T_ee_tip, q_now, limits)
+                solve_trajectory(plan[1][::10], T_ee_tip, q_now, limits)
                 print(f"Using azimuth {az_sign * azimuth_change:+d}, polar {po_sign * polar_change:+d}")
                 return plan
             except (RuntimeError, ValueError):
