@@ -1,9 +1,12 @@
+import time
+
 import numpy as np
 import matplotlib.pyplot as plt
 
 from milestone1.kinematics import forward_kinematics
-from milestone2.inverse_kinematics import inverse_kinematics
+from milestone2.inverse_kinematics import inverse_kinematics, pose_error
 from milestone2.demo_ik_poses import move_to_pose
+from milestone2.tip_transform import skew
 from milestone3.trajectory import trapezoidal_profile
 from milestone3.trajectory_executor import execute_trajectory
 from milestone3.section_10_1 import plot_commands
@@ -13,6 +16,16 @@ BLADE_LENGTH = 0.255
 CENTER = np.array([0.45, 0.0, 0.35])
 RADIUS = 0.08
 AXES = ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+DEBUG = True
+
+
+def debug(message):
+    if DEBUG:
+        print(f"[flourish debug] {message}")
+
+
+def fmt(v):
+    return np.round(np.asarray(v, dtype=float), 3).tolist()
 
 
 def circle_basis(axis):
@@ -44,13 +57,16 @@ def mobius_poses(axis, theta, roll):
 def largest_joint_jump(robot, poses, tip_to_ee, q_start, limits):
     q = q_start
     worst = 0.0
-    for T in poses:
+    for i, T in enumerate(poses):
         q_next, ok, _ = inverse_kinematics(T @ tip_to_ee, q, limits, max_iters=500)
-        if not ok or robot.check_safety(q_next) is not None:
-            return None
+        if not ok:
+            return None, f"IK failed at check point {i + 1}"
+        violation = robot.check_safety(q_next)
+        if violation is not None:
+            return None, f"unsafe at check point {i + 1}: {violation}"
         worst = max(worst, np.max(np.abs(q_next - q)))
         q = q_next
-    return worst
+    return worst, "ok"
 
 
 def plan_flourish(robot, T_ee_tip, limits, duration=20.0, rate=100, samples=36):
@@ -58,17 +74,23 @@ def plan_flourish(robot, T_ee_tip, limits, duration=20.0, rate=100, samples=36):
     tip_to_ee = np.linalg.inv(T_ee_tip)
     check = np.linspace(0.0, 2.0 * np.pi, samples)
     best = None
+    tried = reachable = 0
+    t0 = time.time()
     for axis in AXES:
         for roll in np.linspace(0.0, 2.0 * np.pi, 12, endpoint=False):
+            tried += 1
             poses = mobius_poses(axis, check, roll)
             q_first, ok, _ = inverse_kinematics(poses[0] @ tip_to_ee, q_now, limits)
             if not ok or robot.check_safety(q_first) is not None:
                 continue
-            cost = largest_joint_jump(robot, poses[1:], tip_to_ee, q_first, limits)
+            cost, why = largest_joint_jump(robot, poses[1:], tip_to_ee, q_first, limits)
             if cost is None:
                 continue
+            reachable += 1
             if best is None or cost < best[0]:
                 best = (cost, axis, roll)
+                debug(f"new best: axis {axis}, roll {np.degrees(roll):.0f} deg, largest joint step {cost:.3f} rad")
+    debug(f"planning: {reachable} of {tried} options reachable and safe, took {time.time() - t0:.1f} s")
     if best is None:
         raise RuntimeError("No reachable Mobius strip; try a different CENTER or a smaller RADIUS")
     times, s, s_dot = trapezoidal_profile(duration, rate)
@@ -94,19 +116,45 @@ def plot_mobius(poses, step=10):
 
 
 def move_to_center(robot, T_ee_tip, limits):
-    T_tip = forward_kinematics(robot.joint_values) @ T_ee_tip
-    T_tip[:3, 3] = CENTER
+    q_now = np.asarray(robot.joint_values, dtype=float)
+    T_tip = forward_kinematics(q_now) @ T_ee_tip
+    debug(f"tip now {fmt(T_tip[:3, 3])}, blade dir {fmt(T_tip[:3, 2])}, joints {fmt(q_now)}")
     print(f"Moving the saber tip to the center {CENTER.tolist()}")
-    move_to_pose(robot, T_tip @ np.linalg.inv(T_ee_tip), limits, speed=0.3)
+    tip_to_ee = np.linalg.inv(T_ee_tip)
+    K = skew(T_tip[:3, 2])
+    for angle in np.linspace(0.0, 2.0 * np.pi, 12, endpoint=False):
+        R_roll = np.eye(3) + np.sin(angle) * K + (1.0 - np.cos(angle)) * K @ K
+        T_goal = np.eye(4)
+        T_goal[:3, :3] = R_roll @ T_tip[:3, :3]
+        T_goal[:3, 3] = CENTER
+        T_ee_goal = T_goal @ tip_to_ee
+        q, ok, iters = inverse_kinematics(T_ee_goal, q_now, limits, max_iters=3000)
+        e = pose_error(forward_kinematics(q), T_ee_goal)
+        violation = robot.check_safety(q)
+        debug(f"center with roll {np.degrees(angle):3.0f} deg: converged={ok}, "
+              f"pos err {np.linalg.norm(e[:3]) * 1000:.1f} mm, rot err {np.linalg.norm(e[3:]):.4f} rad, "
+              f"safe={violation is None}")
+        if ok and np.linalg.norm(e[:3]) < 1e-3 and np.linalg.norm(e[3:]) < 1e-2 and violation is None:
+            debug(f"using roll {np.degrees(angle):.0f} deg, joints {fmt(q)}")
+            input("Stand clear. Press Enter to move to the center...")
+            robot.set_joint_targets(q, speed=0.3, wait=True)
+            return True
+    print("Could not reach the center with this blade angle; planning the flourish from here")
+    return False
 
 
 def flourish(robot, T_ee_tip, duration=20.0, allow_real=False):
     limits = robot.robot.position_limit + np.array([0.1, -0.1])
+    debug("step 1: moving to the center")
     move_to_center(robot, T_ee_tip, limits)
     print("\n10.4 - Flourish: planning the Mobius strip...")
+    debug("step 2: planning")
     times, poses, theta, theta_dot, axis = plan_flourish(robot, T_ee_tip, limits, duration)
     print(f"Circle around {CENTER.tolist()}, radius {RADIUS} m, axis {axis}")
+    debug(f"strip starts with tip at {fmt(poses[0][:3, 3])}, {len(times)} points over {duration:.0f} s")
     plot_mobius(poses)
+    debug("step 3: moving to the start of the strip")
     move_to_pose(robot, poses[0] @ np.linalg.inv(T_ee_tip), limits, speed=0.2)
     plot_commands(times, theta, theta_dot, angular=True)
+    debug("step 4: running the strip")
     return execute_trajectory(robot, times, poses, T_ee_tip, allow_real=allow_real)
