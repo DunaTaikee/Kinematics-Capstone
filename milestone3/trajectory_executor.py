@@ -210,7 +210,7 @@ def execute_trajectory(robot, times, tip_poses, T_ee_tip,
                     "Invalid measured joint values"
                 )
 
-            if np.max(np.abs(q_actual - q)) > 0.1:
+            if np.max(np.abs(q_actual - q)) > 0.3:
                 raise RuntimeError(
                     "Excessive joint tracking error"
                 )

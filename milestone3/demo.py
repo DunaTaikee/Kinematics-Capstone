@@ -58,7 +58,7 @@ def main():
         run_linear(robot, T_ee_tip, n, d, direction=LINE_DIRECTION, allow_real=ALLOW_REAL)
 
         input("Press Enter for the slerp arc...")
-        run_slerp(robot, T_ee_tip, n, d, allow_real=ALLOW_REAL)
+        run_slerp(robot, T_ee_tip, n, d, duration=10.0, allow_real=ALLOW_REAL)
 
         input("Press Enter for the stab...")
         stab(robot, T_ee_tip, target=STAB_TARGET, allow_real=ALLOW_REAL)
