@@ -21,7 +21,6 @@ SWEEP_COLOR = "red"
 LINE_DIRECTION = (0, -1, 0)
 ALLOW_REAL = True
 STAB_TARGET = None
-APPROACH_DIRECTION = (1, 0, 1)
 
 
 def move_tip_to(robot, T_ee_tip, point, limits):
@@ -55,14 +54,8 @@ def main():
         u = u - (u @ n) * n
         u = u / np.linalg.norm(u)
         tip_now = (forward_kinematics(robot.joint_values) @ T_ee_tip)[:3, 3]
-        a = np.asarray(APPROACH_DIRECTION, dtype=float)
-        a = a / np.linalg.norm(a)
-        if abs(n @ a) > 0.2 and (d - n @ tip_now) / (n @ a) > 0:
-            hit = tip_now + ((d - n @ tip_now) / (n @ a)) * a
-        else:
-            print("Approach direction runs along the plane or away from it; using the nearest point instead")
-            hit = tip_now - (n @ tip_now - d) * n
-        start = hit - 0.16 * u
+        nearest = tip_now - (n @ tip_now - d) * n
+        start = nearest - 0.16 * u
         distance = np.linalg.norm(start - tip_now)
         print(f"Sliding diagonally to the nearest point on the plane: {distance:.3f} m")
         slide_to(robot, T_ee_tip, start, max(3.0, distance / 0.08), allow_real=ALLOW_REAL)
