@@ -15,8 +15,8 @@ from milestone3.trajectory_executor import execute_trajectory
 
 
 SABER_COLOR = "green"
-RISE_DURATION = 6.0
-CIRCLE_DURATION = 8.0
+RISE_DURATION = 12
+CIRCLE_DURATION = 16
 ALLOW_REAL = True
 POSE_FILE = Path(__file__).with_name("flourish_start_pose.npy")
 
