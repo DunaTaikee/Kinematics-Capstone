@@ -62,7 +62,10 @@ def main():
 
         input("Press Enter for the stab...")
         stab(robot, T_ee_tip, target=STAB_TARGET, allow_real=ALLOW_REAL)
-
+                
+        input("Press Enter to return to the start pose...")
+        robot.set_joint_targets(q_home, speed=0.2, wait=True)
+        
         input("Hold saber still in front of the robot, then press Enter...")
         parry(robot, detector, T_ee_tip, SWEEP_COLOR, allow_real=ALLOW_REAL)
 
