@@ -3,6 +3,7 @@ from milestone3.trajectory import trapezoidal_profile
 
 
 def matrix_to_quaternion(R):
+    # Convert a rotation matrix to a unit quaternion (w, x, y, z).
     trace = np.trace(R)
     if trace > 0.0:
         s = 2.0 * np.sqrt(trace + 1.0)
@@ -33,6 +34,7 @@ def matrix_to_quaternion(R):
 
 
 def quaternion_to_matrix(q):
+    # Convert a quaternion (w, x, y, z) to a rotation matrix.
     w, x, y, z = q / np.linalg.norm(q)
     return np.array([
         [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
@@ -42,6 +44,7 @@ def quaternion_to_matrix(q):
 
 
 def quaternion_slerp(q0, q1, s):
+    # Spherically interpolate between two quaternions, taking the shorter way around.
     dot = q0 @ q1
     if dot < 0.0:
         q1 = -q1
@@ -55,6 +58,7 @@ def quaternion_slerp(q0, q1, s):
 
 
 def slerp_trajectory(position, R_start, R_end, duration, rate=100):
+    # Plan a ramped orientation trajectory between two rotations while holding the position fixed.
     position = np.asarray(position, dtype=float)
     times, s, s_dot = trapezoidal_profile(duration, rate)
     q0 = matrix_to_quaternion(R_start)

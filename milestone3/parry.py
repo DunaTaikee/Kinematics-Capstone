@@ -144,15 +144,18 @@ DEBUG = True
 
 
 def debug(message):
+    # Print a debug message when DEBUG is on.
     if DEBUG:
         print(f"[parry debug] {message}")
 
 
 def fmt(v):
+    # Round an array to 3 decimals for printing.
     return np.round(np.asarray(v, dtype=float), 3).tolist()
 
 
 def measure_saber(detector, color, duration=1.0, rate=30, max_spread=0.025):
+    # Measure a saber's two ends for about a second and return their median, refusing if it moved.
     samples = []
     tries = 0
     t_end = time.time() + duration
@@ -182,6 +185,7 @@ def measure_saber(detector, color, duration=1.0, rate=30, max_spread=0.025):
 
 
 def plan_parry(T_tip_now, ends):
+    # Plan the ready and contact tip poses that bring our blade straight onto theirs without rotating it.
     tip, hilt = ends
     u = (hilt - tip) / np.linalg.norm(hilt - tip)
     m = tip + CONTACT_FRACTION * (hilt - tip)
@@ -207,6 +211,7 @@ def plan_parry(T_tip_now, ends):
 
 
 def line_change(ends_before, ends_after):
+    # Return how far the TA blade's line shifted and how much it turned between two measurements.
     tip, hilt = ends_before
     u = (hilt - tip) / np.linalg.norm(hilt - tip)
     m = tip + CONTACT_FRACTION * (hilt - tip)
@@ -219,6 +224,7 @@ def line_change(ends_before, ends_after):
 
 
 def surface_gap(T_tip, ends):
+    # Return the gap between the two blade surfaces at our contact point (negative means pressing).
     tip, hilt = ends
     u = (hilt - tip) / np.linalg.norm(hilt - tip)
     c = T_tip[:3, 3] - CONTACT_FROM_TIP * T_tip[:3, 2]
@@ -227,6 +233,7 @@ def surface_gap(T_tip, ends):
 
 
 def slide_to(robot, T_ee_tip, target, duration, allow_real=False, plot_direction=None):
+    # Slide the saber tip in a straight line to a target point without rotating it.
     T_now = forward_kinematics(robot.joint_values) @ T_ee_tip
     debug(f"slide: from {fmt(T_now[:3, 3])} to {fmt(target)} "
           f"({np.linalg.norm(target - T_now[:3, 3]) * 1000:.0f} mm in {duration:.1f} s)")
@@ -241,6 +248,7 @@ def slide_to(robot, T_ee_tip, target, duration, allow_real=False, plot_direction
 
 
 def settle(robot, T_ee_tip, target, timeout=1.5, tolerance=0.002):
+    # Wait briefly for the arm to reach the target, and report if it stops short.
     t_end = time.time() + timeout
     while time.time() < t_end:
         tip = (forward_kinematics(robot.joint_values) @ T_ee_tip)[:3, 3]
@@ -253,6 +261,7 @@ def settle(robot, T_ee_tip, target, timeout=1.5, tolerance=0.002):
 
 
 def parry(robot, detector, T_ee_tip, ta_color, duration=2.0, speed=0.08, allow_real=False):
+    # Measure the TA saber, slide to a ready point, re-measure, then slide in until the blades touch.
     debug("step 1: measuring the TA saber before moving")
     ends = measure_saber(detector, ta_color)
     T_tip_now = forward_kinematics(robot.joint_values) @ T_ee_tip

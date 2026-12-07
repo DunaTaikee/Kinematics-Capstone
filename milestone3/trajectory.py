@@ -2,6 +2,7 @@ import numpy as np
 
 
 def trapezoidal_profile(duration, rate=100):
+    # Return times, progress s from 0 to 1, and its rate for a trapezoidal velocity profile.
     if duration <= 0 or rate <= 0:
         raise ValueError("Duration and rate must be positive")
 
@@ -39,6 +40,7 @@ def trapezoidal_profile(duration, rate=100):
 
 
 def linear_trajectory(p_start, p_end, duration, rate=100):
+    # Return ramped positions and velocities along a straight line from p_start to p_end.
     p_start = np.asarray(p_start, dtype=float)
     p_end = np.asarray(p_end, dtype=float)
 
@@ -53,6 +55,7 @@ def linear_trajectory(p_start, p_end, duration, rate=100):
 
 
 def project_to_plane(p, n, d):
+    # Return the closest point to p on the plane n @ x = d.
     p = np.asarray(p, dtype=float)
     n = np.asarray(n, dtype=float)
 
@@ -60,6 +63,7 @@ def project_to_plane(p, n, d):
 
 
 def line_points_on_plane(center, n, d, direction, length=0.32):
+    # Return the two ends of a line of the given length on the plane, centered at center.
     n = np.asarray(n, dtype=float)
     direction = np.asarray(direction, dtype=float)
 

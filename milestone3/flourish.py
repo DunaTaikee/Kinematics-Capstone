@@ -19,6 +19,7 @@ KEYFRAMES = [
 
 
 def rotation(axis, degrees):
+    # Return the rotation matrix for turning a number of degrees about an axis (Rodrigues' formula).
     a = np.asarray(axis, dtype=float)
     a = a / np.linalg.norm(a)
     K = skew(a)
@@ -27,6 +28,7 @@ def rotation(axis, degrees):
 
 
 def circle_poses(T_start, theta):
+    # Return tip poses around a circle through the start point, with the blade gently tilting back and forth.
     e1 = np.asarray(CIRCLE_AXES[0], dtype=float)
     e2 = np.asarray(CIRCLE_AXES[1], dtype=float)
     center = T_start[:3, 3] - RADIUS * e1
@@ -40,11 +42,13 @@ def circle_poses(T_start, theta):
 
 
 def plan_circle(T_start, duration, rate=100):
+    # Plan one ramped lap of the circle over the given duration.
     times, s, _ = trapezoidal_profile(duration, rate)
     return times, circle_poses(T_start, 2.0 * np.pi * s)
 
 
 def keyframe_poses(T_start):
+    # Return the start pose followed by each KEYFRAMES pose, offset and rotated from the start.
     poses = [T_start]
     for offset, axis, angle in KEYFRAMES:
         T = np.eye(4)
@@ -55,6 +59,7 @@ def keyframe_poses(T_start):
 
 
 def plan_keyframes(T_start, segment_time, rate=100):
+    # Plan ramped moves between the keyframe poses, with linear position and slerp orientation.
     keys = keyframe_poses(T_start)
     all_times = []
     all_poses = []
@@ -76,6 +81,7 @@ def plan_keyframes(T_start, segment_time, rate=100):
 
 
 def plan_flourish(T_start, circle_duration, rise_duration, rate=100):
+    # Join the circle and the rise-and-turn moves into one trajectory that starts and ends at T_start.
     t_circle, p_circle = plan_circle(T_start, circle_duration, rate)
     t_rise, p_rise = plan_keyframes(T_start, rise_duration / len(KEYFRAMES), rate)
     times = np.concatenate([t_circle, t_circle[-1] + t_rise[1:]])
@@ -84,6 +90,7 @@ def plan_flourish(T_start, circle_duration, rise_duration, rate=100):
 
 
 def check_speeds(robot, T_ee_tip, times, poses, circle_duration):
+    # Solve IK for the planned flourish and report the fastest joint speed, which joint, and when.
     q_now = np.asarray(robot.joint_values, dtype=float)
     limits = robot.robot.position_limit + np.array([0.1, -0.1])
     joints = solve_trajectory(poses, T_ee_tip, q_now, limits)
@@ -97,6 +104,7 @@ def check_speeds(robot, T_ee_tip, times, poses, circle_duration):
 
 
 def flourish(robot, T_ee_tip, duration=6.0, circle_duration=8.0, q_start=None, allow_real=False):
+    # Run the flourish from the current or start pose, slowing it down if the joints would move too fast.
     if q_start is not None:
         input("TA: move your saber away. Stand clear, then press Enter to return to the start pose...")
         robot.set_joint_targets(np.asarray(q_start, dtype=float), speed=0.3, wait=True)

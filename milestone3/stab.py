@@ -12,10 +12,12 @@ MAX_DEPTH = 0.25
 
 
 def current_tip_pose(robot, T_ee_tip):
+    # Return the saber tip pose for the current joint angles.
     return forward_kinematics(robot.joint_values) @ T_ee_tip
 
 
 def aim_at(robot, T_ee_tip, target, limits):
+    # Turn the blade to point at the target, keeping the tip in place.
     T_tip = current_tip_pose(robot, T_ee_tip)
     to_target = np.asarray(target, dtype=float) - T_tip[:3, 3]
     R = rotation_between(T_tip[:3, 2], to_target)
@@ -24,6 +26,7 @@ def aim_at(robot, T_ee_tip, target, limits):
 
 
 def plan_stab(T_start, depth, duration=2.0, hold=0.5, rate=100):
+    # Plan a ramped push along the blade's own axis, a short hold, and a ramped retract.
     axis = T_start[:3, 2]
     p_start = T_start[:3, 3]
     p_end = p_start + depth * axis
@@ -42,6 +45,7 @@ def plan_stab(T_start, depth, duration=2.0, hold=0.5, rate=100):
 
 def stab(robot, T_ee_tip, target=None, depth=0.10, standoff=0.0,
          duration=2.0, allow_real=False):
+    # Run the stab, aiming at a target first if one is given, and refuse depths beyond MAX_DEPTH.
     limits = robot.robot.position_limit + np.array([0.1, -0.1])
     if target is not None:
         aim_at(robot, T_ee_tip, target, limits)

@@ -15,6 +15,7 @@ DOWN_DISTANCE_M = 0.06
 
 
 def main():
+    # Run the saved grasp sequence: move above the saber, open, move down, close, and lift.
     if not POSE_FILE.exists():
         raise RuntimeError(
             "No saved grasp pose found. "

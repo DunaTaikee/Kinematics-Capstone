@@ -7,6 +7,7 @@ from milestone2.inverse_kinematics import pose_error, solve_ik
 
 
 def make_pose(position, rotation):
+    # Build a 4x4 homogeneous transform from a position and a rotation matrix.
     T = np.eye(4)
     T[:3, :3] = np.array(rotation, dtype=float)
     T[:3, 3] = position
@@ -21,6 +22,7 @@ TARGETS = [
 
 
 def move_to_pose(robot, T_target, limits, speed=0.3):
+    # Solve IK for a target gripper pose, check it with FK and the safety check, then move there.
     q_start = np.asarray(robot.joint_values, dtype=float)
     q, ok = solve_ik(T_target, q_start, limits)
     e = pose_error(forward_kinematics(q), T_target)
@@ -37,6 +39,7 @@ def move_to_pose(robot, T_target, limits, speed=0.3):
 
 
 def main():
+    # Move the arm to each of the three IK test poses, pausing for a photo at each.
     with Robot() as robot:
         limits = robot.robot.position_limit + np.array([0.1, -0.1])
         for i, T_target in enumerate(TARGETS, start=1):

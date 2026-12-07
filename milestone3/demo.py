@@ -24,12 +24,14 @@ STAB_TARGET = None
 
 
 def move_tip_to(robot, T_ee_tip, point, limits):
+    # Move the saber tip to a point, keeping the blade's current orientation.
     T_tip = forward_kinematics(robot.joint_values) @ T_ee_tip
     T_tip[:3, 3] = point
     move_to_pose(robot, T_tip @ np.linalg.inv(T_ee_tip), limits, speed=0.2)
 
 
 def main():
+    # Run the full demo: grasp, calibrate, sweep the plane, line, slerp, stab, parry, and flourish.
     with Robot() as robot, LightsaberDetector() as detector:
         robot.register_visualizer(detector)
         limits = robot.robot.position_limit + np.array([0.1, -0.1])

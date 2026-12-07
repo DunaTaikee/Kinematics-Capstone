@@ -16,6 +16,7 @@ from milestone3.trajectory_executor import execute_trajectory, solve_trajectory
 def plan_linear(T_start, n, d, direction,
                 length=0.32, duration=6.0, rate=100):
 
+    # Plan a ramped straight line on the plane, out along the direction and back, keeping the blade's orientation.
     n = np.asarray(n, dtype=float)
     direction = np.asarray(direction, dtype=float)
 
@@ -87,6 +88,7 @@ def plan_slerp(T_start, n, d,
                polar_change=50,
                duration=6.0, rate=100):
 
+    # Plan a slerp arc that keeps the tip fixed on the plane while the blade swings by the given angles.
     n = np.asarray(n, dtype=float)
 
     position = project_to_plane(
@@ -143,6 +145,7 @@ def plan_slerp(T_start, n, d,
 def plot_commands(times, positions, velocities,
                   angular=False):
 
+    # Plot the commanded position and velocity against time.
     if angular:
 
         positions = np.degrees(positions)
@@ -183,6 +186,7 @@ def run_plan(robot, T_ee_tip, T_start,
 
     # Determine the distance from the current tip
     # to the planned starting point
+    # Add an approach onto the plane if needed, plot the commands, and execute the trajectory.
     p_current = T_start[:3, 3]
     p_target = poses[0, :3, 3]
 
@@ -255,6 +259,7 @@ def run_linear(robot, T_ee_tip, n, d,
                rate=100,
                allow_real=False):
 
+    # Plan and run the linear motion (10.1.1) from the current tip pose.
     T_start = (
         forward_kinematics(robot.joint_values)
         @ T_ee_tip
@@ -288,6 +293,7 @@ def run_linear(robot, T_ee_tip, n, d,
 def plan_reachable_slerp(robot, T_ee_tip, T_start, n, d,
                          azimuth_change=60, polar_change=50,
                          duration=6.0, rate=100):
+    # Try the four slerp swing directions and return the first that is reachable and stays in the safety box.
     q_now = np.asarray(robot.joint_values, dtype=float)
     limits = robot.robot.position_limit + np.array([0.1, -0.1])
     for az_sign in (1, -1):
@@ -312,6 +318,7 @@ def run_slerp(robot, T_ee_tip, n, d,
               rate=100,
               allow_real=False):
 
+    # Plan and run the slerp motion (10.1.2) from the current tip pose.
     T_start = (
         forward_kinematics(robot.joint_values)
         @ T_ee_tip

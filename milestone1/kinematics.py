@@ -15,6 +15,7 @@ DH_PARAMS = np.array([
 
 
 def rot_x(theta):
+    # Return the 4x4 homogeneous transform for a rotation of theta about the x-axis.
     c = np.cos(theta)
     s = np.sin(theta)
 
@@ -27,6 +28,7 @@ def rot_x(theta):
 
 
 def rot_z(theta):
+    # Return the 4x4 homogeneous transform for a rotation of theta about the z-axis.
     c = np.cos(theta)
     s = np.sin(theta)
 
@@ -39,12 +41,14 @@ def rot_z(theta):
 
 
 def trans_x(distance):
+    # Return the 4x4 homogeneous transform for a translation along the x-axis.
     H = np.eye(4)
     H[0, 3] = distance
     return H
 
 
 def trans_z(distance):
+    # Return the 4x4 homogeneous transform for a translation along the z-axis.
     H = np.eye(4)
     H[2, 3] = distance
     return H

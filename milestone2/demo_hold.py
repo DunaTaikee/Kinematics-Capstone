@@ -24,6 +24,7 @@ OFFSETS = [
 
 
 def grasp(robot):
+    # Move above the saber, open the gripper, move down, close on the handle, and lift.
     q_above = np.load(POSE_FILE)
     violation = robot.check_safety(q_above)
     if violation is not None:
@@ -37,6 +38,7 @@ def grasp(robot):
 
 
 def hold_blade(robot, T_ee_tip, direction, limits):
+    # Move the gripper to HOLD_POSITION with the blade along the given direction, trying several roll angles.
     direction = np.asarray(direction, dtype=float)
     direction = direction / np.linalg.norm(direction)
     q_now = np.asarray(robot.joint_values, dtype=float)
@@ -59,6 +61,7 @@ def hold_blade(robot, T_ee_tip, direction, limits):
 
 
 def main():
+    # Grasp the saber, calibrate the gripper-to-tip transform, then hold the blade horizontal and vertical.
     detector = LightsaberDetector()
     with Robot() as robot:
         robot.register_visualizer(detector)

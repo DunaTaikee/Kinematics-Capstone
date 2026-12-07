@@ -63,6 +63,7 @@ def solve_trajectory(tip_poses, T_ee_tip, q_init, limits=None):
 def execute_trajectory(robot, times, tip_poses, T_ee_tip,
                        allow_real=False):
 
+    # Solve IK for every tip pose, check limits, safety, and speed, then stream the joints to the arm on schedule.
     is_sim = isinstance(robot.robot, SimulatedXArm7)
 
     if not is_sim and not allow_real:

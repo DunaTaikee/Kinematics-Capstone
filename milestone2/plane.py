@@ -47,6 +47,7 @@ SWEEP_FILE = Path(__file__).with_name("last_sweep.npy")
 
 
 def svd_plane(P):
+    # Fit a plane n @ x = d to the points with SVD, rejecting points that lie almost on a line.
     c = P.mean(axis=0)
     _, S, Vt = np.linalg.svd(P - c, full_matrices=False)
     if S[1] < 0.05 * S[0]:
@@ -59,6 +60,7 @@ def svd_plane(P):
 
 
 def fit_plane(points, inlier_tol=0.015):
+    # Fit a plane to the points, then refit using only the points within inlier_tol of the first fit.
     P = np.asarray(points, dtype=float)
     if P.shape[0] < 3:
         raise ValueError("Need at least 3 points")
@@ -70,12 +72,14 @@ def fit_plane(points, inlier_tol=0.015):
 
 
 def spread(track):
+    # Return how far a track of points moves, as the sum of its two largest singular values.
     if len(track) < 3:
         return 0.0
     return float(np.linalg.svd(track - track.mean(axis=0), compute_uv=False)[:2].sum())
 
 
 def record_tip_points(detector, color, duration=3.0, rate=30):
+    # Record both saber ends for a few seconds and return the track of the end that moved more (the tip).
     track_a, track_b = [], []
     t_end = time.time() + duration
     while time.time() < t_end:
@@ -98,6 +102,7 @@ def record_tip_points(detector, color, duration=3.0, rate=30):
 
 
 def get_tip_point(detector, color):
+    # Return the first end the detector reports for the saber, or None if it is not seen.
     result = detector.query(color)
     if result is None:
         return None
