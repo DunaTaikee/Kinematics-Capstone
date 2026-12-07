@@ -135,9 +135,11 @@ BLADE_RADIUS = 0.015
 CONTACT_FROM_TIP = 0.08
 CONTACT_FRACTION = 0.4
 STANDOFF = 0.06
-PRESS = 0.002
+PRESS = 0.020
 MAX_MOVE = 0.025
 MAX_TURN = np.radians(10.0)
+NUDGE = 0.005
+MAX_NUDGES = 6
 
 
 def measure_saber(detector, color, duration=1.0, rate=30, max_spread=0.025):
@@ -209,7 +211,20 @@ def slide_to(robot, T_ee_tip, target, duration, allow_real=False, plot_direction
     poses[:, :3, 3] = positions
     if plot_direction is not None:
         plot_commands(times, (positions - T_now[:3, 3]) @ plot_direction, velocities @ plot_direction)
-    return execute_trajectory(robot, times, poses, T_ee_tip, allow_real=allow_real)
+    result = execute_trajectory(robot, times, poses, T_ee_tip, allow_real=allow_real)
+    settle(robot, T_ee_tip, target)
+    return result
+
+
+def settle(robot, T_ee_tip, target, timeout=1.5, tolerance=0.002):
+    t_end = time.time() + timeout
+    while time.time() < t_end:
+        tip = (forward_kinematics(robot.joint_values) @ T_ee_tip)[:3, 3]
+        if np.linalg.norm(tip - target) < tolerance:
+            return
+        time.sleep(0.05)
+    tip = (forward_kinematics(robot.joint_values) @ T_ee_tip)[:3, 3]
+    print(f"Arm settled {np.linalg.norm(tip - target) * 1000:.1f} mm from its target")
 
 
 def parry(robot, detector, T_ee_tip, ta_color, duration=2.0, speed=0.08, allow_real=False):
@@ -227,7 +242,16 @@ def parry(robot, detector, T_ee_tip, ta_color, duration=2.0, speed=0.08, allow_r
     print(f"Blade line shifted {shift * 1000:.0f} mm and turned {np.degrees(turn):.1f} deg since planning")
     if shift > MAX_MOVE or turn > MAX_TURN:
         raise RuntimeError("TA saber moved since planning; rerun the parry")
+    T_tip_ready = forward_kinematics(robot.joint_values) @ T_ee_tip
+    _, T_contact, w = plan_parry(T_tip_ready, ends_again)
     result = slide_to(robot, T_ee_tip, T_contact[:3, 3], duration, allow_real=allow_real, plot_direction=-w)
-    gap = surface_gap(forward_kinematics(robot.joint_values) @ T_ee_tip, ends)
+    gap = surface_gap(forward_kinematics(robot.joint_values) @ T_ee_tip, ends_again)
     print(f"Predicted surface gap: {gap * 1000:.1f} mm (negative means a slight press)")
+    for _ in range(MAX_NUDGES):
+        if input("Are the blades touching? [Y/n] ").strip().lower() != "n":
+            break
+        tip = (forward_kinematics(robot.joint_values) @ T_ee_tip)[:3, 3]
+        result = slide_to(robot, T_ee_tip, tip - NUDGE * w, 0.5, allow_real=allow_real)
+        gap = surface_gap(forward_kinematics(robot.joint_values) @ T_ee_tip, ends_again)
+        print(f"Nudged {NUDGE * 1000:.0f} mm closer; predicted surface gap now {gap * 1000:.1f} mm")
     return result
