@@ -81,8 +81,7 @@ def main():
         parry(robot, detector, T_ee_tip, SWEEP_COLOR, allow_real=ALLOW_REAL)
 
         input("Press Enter for the flourish...")
-        flourish(robot, T_ee_tip, duration=30.0, allow_real=ALLOW_REAL)
-
+        flourish(robot, T_ee_tip, duration=30.0, q_start=q_home, allow_real=ALLOW_REAL)
         input("Press Enter to finish...")
 
 

@@ -142,11 +142,25 @@ def move_to_center(robot, T_ee_tip, limits):
     print("Could not reach the center with this blade angle; planning the flourish from here")
     return False
 
+def return_to_start(robot, q_start):
+    q_now = np.asarray(robot.joint_values, dtype=float)
+    q_start = np.asarray(q_start, dtype=float)
+    debug(f"joints now {fmt(q_now)}")
+    debug(f"start pose {fmt(q_start)}, biggest joint change {np.max(np.abs(q_start - q_now)):.2f} rad")
+    violation = robot.check_safety(q_start)
+    if violation is not None:
+        raise RuntimeError(f"Start pose is not safe: {violation}")
+    input("TA: move your saber away. Stand clear, then press Enter to return to the start pose...")
+    robot.set_joint_targets(q_start, speed=0.3, wait=True)
 
-def flourish(robot, T_ee_tip, duration=20.0, allow_real=False):
+def flourish(robot, T_ee_tip, duration=20.0, q_start=None, allow_real=False):
     limits = robot.robot.position_limit + np.array([0.1, -0.1])
-    debug("step 1: moving to the center")
-    move_to_center(robot, T_ee_tip, limits)
+    if q_start is not None:
+        debug("step 1: returning to the post-calibration pose")
+        return_to_start(robot, q_start)
+    else:
+        debug("step 1: moving to the center")
+        move_to_center(robot, T_ee_tip, limits)
     print("\n10.4 - Flourish: planning the Mobius strip...")
     debug("step 2: planning")
     times, poses, theta, theta_dot, axis = plan_flourish(robot, T_ee_tip, limits, duration)
