@@ -58,7 +58,15 @@ def main():
         start = nearest - 0.16 * u
         distance = np.linalg.norm(start - tip_now)
         print(f"Sliding diagonally to the nearest point on the plane: {distance:.3f} m")
-        slide_to(robot, T_ee_tip, start, max(3.0, distance / 0.08), allow_real=ALLOW_REAL)
+        try:
+            slide_to(robot, T_ee_tip, start, max(3.0, distance / 0.08), allow_real=ALLOW_REAL)
+        except RuntimeError as error:
+            print(f"Straight slide not possible ({error}); trying a joint move to the same point")
+            try:
+                move_tip_to(robot, T_ee_tip, start, limits)
+            except RuntimeError as error2:
+                print(f"Nearest point not reachable ({error2}); using the middle of the sweep instead")
+                move_tip_to(robot, T_ee_tip, center - 0.16 * u, limits)
 
         input("Press Enter to draw the line...")
         run_linear(robot, T_ee_tip, n, d, direction=LINE_DIRECTION, allow_real=ALLOW_REAL)
