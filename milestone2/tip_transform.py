@@ -53,6 +53,9 @@ def calibrate_tip_transform(robot, detector, color, offsets, samples=20):
     results = []
     for dq in offsets:
         q = q_home + np.asarray(dq, dtype=float)
+        limits = robot.robot.position_limit
+        if np.any(q < limits[:, 0] + 0.05) or np.any(q > limits[:, 1] - 0.05):
+            continue
         if robot.check_safety(q) is not None:
             continue
         robot.set_joint_targets(q, speed=0.2, wait=True)
