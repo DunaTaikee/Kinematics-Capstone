@@ -25,7 +25,6 @@ OFFSETS = [
 
 def grasp(robot):
     q_above = np.load(POSE_FILE)
-    q_above[6] = (q_above[6] + np.pi) % (2.0 * np.pi) - np.pi
     violation = robot.check_safety(q_above)
     if violation is not None:
         raise RuntimeError(f"Saved grasp pose is not safe: {violation}")
